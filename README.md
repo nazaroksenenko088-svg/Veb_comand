@@ -38,12 +38,17 @@ Feature usage, recovery limitations, and focused test commands are on the
 Android build requirements and current mobile limitations are documented in
 [`android/README.md`](android/README.md).
 
-Windows release builds include an opt-in Orion Audio update checker. It only
-uses this repository's GitHub Releases, verifies the installer SHA-256 digest,
-and asks before running the downloaded installer. A draft release must match
-the `AUDACITY_VERSION.RELEASE.REVISION` in `CMakeLists.txt`; the release
-workflow builds and attaches the Windows x64 installer. No Orion Audio release
-has been published yet. Linux, macOS, and Android updating are not included.
+Pushing a `vX.Y.Z` tag matching `AUDACITY_VERSION.RELEASE.REVISION` in
+`CMakeLists.txt` builds Windows x64 (installer), Linux (AppImage), macOS (DMG),
+and Android (preview APK) assets, then creates a draft GitHub Release. Publish
+the draft manually after checking the assets. Linux AppImage update metadata
+points to this repository's releases. The Android APK is debug-signed and is
+not yet a verified production release.
+
+Windows includes an opt-in Orion Audio update checker. It uses this
+repository's GitHub Releases, verifies the installer SHA-256 digest, and asks
+before running the downloaded installer. It is not enabled for Linux, macOS,
+or Android.
 
 ## Publish the documentation site
 

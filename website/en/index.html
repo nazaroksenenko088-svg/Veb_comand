@@ -109,16 +109,17 @@
 
     <section id="build">
       <h2>Build and test</h2>
-      <p>Windows release builds can check this repository's GitHub Releases.
-        The updater downloads only an Orion Audio Windows installer, verifies
-        its SHA-256 digest from GitHub's release metadata, and asks before
-        launching it. Create a draft release whose <code>vX.Y.Z</code> tag
-        matches the three version values in <code>CMakeLists.txt</code>; the
-        <code>release-windows.yml</code> workflow builds and attaches the
-        Windows x64 installer. Publish the draft after the workflow succeeds.
-        No release has been published yet. Linux, macOS, and Android auto-update
-        support are not included; installers are not code-signed and Windows
-        may display its usual security warning.</p>
+      <p>Push a <code>vX.Y.Z</code> tag matching the three version values in
+        <code>CMakeLists.txt</code> to start the multi-platform release
+        workflow. It builds a Windows x64 installer, Linux AppImage, macOS DMG,
+        and a debug-signed Android preview APK, then creates a draft GitHub
+        Release. Review the assets and publish the draft manually. The Android
+        APK is not a production release; desktop packages are not publisher-
+        signed and Windows may display its usual security warning. The Windows
+        updater downloads only this project's installer, verifies its SHA-256
+        digest against GitHub release metadata, and asks before launching.
+        Linux AppImage update metadata also points to this project's releases;
+        macOS and Android automatic updates are not included.</p>
       <p>A full build requires Audacity dependencies from
         <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/BUILDING.md">BUILDING.md</a>
         and LibArchive (`libarchive-dev` on Ubuntu). Example configuration

@@ -17,6 +17,12 @@ The Android SDK and NDK are not installed in every development environment.
 Until an APK build and device tests pass, treat this as an implementation
 prototype rather than a verified support claim.
 
+The multi-platform release workflow may attach a debug-signed APK marked
+`preview-debug` for testing. It is not a production release: builds use the
+runner's debug key, so later APKs are not guaranteed to install as updates.
+Do not rely on it for stable Android support until signing and device
+verification are configured.
+
 ## Build
 
 Install Android SDK Platform 36, Android NDK 27.2.12479018, CMake 3.22.1,

@@ -1,0 +1,187 @@
+name: Build and publish Orion Audio
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Match tag to application version
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^set\( AUDACITY_VERSION ([0-9]+) \)$/\1/p' CMakeLists.txt)
+          release=$(sed -nE 's/^set\( AUDACITY_RELEASE ([0-9]+) \)$/\1/p' CMakeLists.txt)
+          revision=$(sed -nE 's/^set\( AUDACITY_REVISION ([0-9]+) \)$/\1/p' CMakeLists.txt)
+          expected="${version}.${release}.${revision}"
+          tag="${GITHUB_REF_NAME#v}"
+          if [[ -z "$version" || -z "$release" || -z "$revision" || "$tag" != "$expected" ]]; then
+            echo "Release tag must match the CMake version v${expected}; received ${GITHUB_REF_NAME}." >&2
+            exit 1
+          fi
+
+  desktop:
+    needs: validate
+    uses: ./.github/workflows/build.yml
+    with:
+      build_level: release
+      build_type: Release
+      configuration_types: Release
+      configure_cmake_options: |
+        -Daudacity_has_networking=Off
+        -Daudacity_has_updates_check=Off
+        -Daudacity_has_audiocom_upload=Off
+        -Daudacity_has_url_schemes_support=Off
+    secrets: inherit
+
+  build:
+    name: Build Windows x64 installer
+    needs: validate
+    runs-on: windows-2022
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Install build dependencies
+        uses: audacity/audacity-actions/dependencies@v7
+
+      - name: Configure
+        uses: audacity/audacity-actions/configure@v7
+        with:
+          generator: Visual Studio 17 2022
+          arch: x64
+          build_type: Release
+          build_level: release
+          cmake_options: |
+            -Daudacity_has_networking=On
+            -Daudacity_has_updates_check=On
+            -Daudacity_has_audiocom_upload=Off
+
+      - name: Build
+        uses: audacity/audacity-actions/build@v7
+
+      - name: Test
+        shell: pwsh
+        run: ctest --test-dir .build.x64 -C Release --output-on-failure
+
+      - name: Build installer
+        shell: pwsh
+        run: cmake --build .build.x64 --config Release --target innosetup
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-audio-windows-installer
+          path: .build.x64/package/orion-audio-win-*-x64.exe
+          if-no-files-found: error
+
+  build_android_preview:
+    name: Build Android preview APK
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components
+        run: sdkmanager "platforms;android-36" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon :app:assembleDebug
+        working-directory: android
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-audio-android-preview
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  publish:
+    name: Attach installers to release
+    needs: [desktop, build, build_android_preview]
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - name: Download desktop packages
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets/desktop
+          merge-multiple: true
+
+      - name: Download Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: orion-audio-windows-installer
+          path: release-assets/windows
+
+      - name: Download Android preview APK
+        uses: actions/download-artifact@v4
+        with:
+          name: orion-audio-android-preview
+          path: release-assets/android
+
+      - name: Validate and upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $assets = @(
+            Get-ChildItem release-assets/desktop -File -Recurse |
+              Where-Object { $_.Extension -in @(".AppImage", ".zsync", ".dmg") }
+          )
+          $assets += @(
+            Get-ChildItem release-assets/windows -File -Filter *.exe
+          )
+
+          $windowsInstaller = @($assets | Where-Object { $_.Extension -eq ".exe" })
+          $linuxPackages = @($assets | Where-Object { $_.Extension -eq ".AppImage" })
+          $linuxUpdateMetadata = @($assets | Where-Object { $_.Extension -eq ".zsync" })
+          $macPackages = @($assets | Where-Object { $_.Extension -eq ".dmg" })
+          if ($windowsInstaller.Count -ne 1 -or $linuxPackages.Count -lt 1 -or
+              $linuxUpdateMetadata.Count -lt 1 -or $macPackages.Count -lt 1) {
+            throw "Expected a Windows installer, Linux AppImage and zsync metadata, and macOS DMG."
+          }
+
+          $androidApk = Get-ChildItem release-assets/android -File -Filter *.apk
+          if (@($androidApk).Count -ne 1) {
+            throw "Expected exactly one Android preview APK."
+          }
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $androidAsset = "release-assets/orion-audio-android-$version-preview-debug.apk"
+          Copy-Item $androidApk[0].FullName $androidAsset
+          $assets += Get-Item $androidAsset
+
+          $assetPaths = @($assets | ForEach-Object { $_.FullName })
+          & gh release create $env:GITHUB_REF_NAME @assetPaths `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "Orion Audio $version" `
+            --generate-notes `
+            --draft `
+            --verify-tag
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to create a draft release with the built assets."
+          }

@@ -115,6 +115,7 @@ env:
 jobs:
   build_linux:
     name: ${{ matrix.config.name }}
+    if: ${{ inputs.build_level != 'release' || matrix.config.postfix == '-22.04' }}
     runs-on: ubuntu-latest
     container:
       image: ${{ matrix.config.os }}
@@ -163,6 +164,7 @@ jobs:
 
   build_windows:
     name: ${{ matrix.config.name }}
+    if: ${{ inputs.build_level != 'release' }}
     runs-on: ${{ matrix.config.os }}
     strategy:
       fail-fast: false
@@ -343,6 +345,7 @@ jobs:
 
   sources:
     name: Source Tarball
+    if: ${{ inputs.build_level != 'release' }}
     runs-on: ubuntu-latest
     steps:
     - name: Setup Dependencies
