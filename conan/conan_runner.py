@@ -97,14 +97,19 @@ if __name__ == '__main__':
         profiles = Profiles(args)
 
         for build_type, host_profile in profiles.host_profile_paths:
+            remotes = ['audacity-recipes-conan2']
+            if not (args.force_build or args.disallow_prebuilt):
+                remotes.insert(0, 'audacity-binaries-conan2')
+
             conan_options = [
                 get_conan(), 'install', directories.root_dir,
                 '--build='*'' if args.force_build else '--build=missing',
                 '--output-folder', args.build_dir,
-                '--remote', 'audacity-recipes-conan2' if (args.force_build or args.disallow_prebuilt) else 'audacity-binaries-conan2',
                 '--profile:build', profiles.build_profile_path,
                 '--profile:host', host_profile,
             ]
+            for remote in remotes:
+                conan_options.extend(['--remote', remote])
 
             subprocess.check_call(conan_options, stdin=subprocess.DEVNULL)
 
