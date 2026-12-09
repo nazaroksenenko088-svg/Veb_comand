@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Veb Comand audio recovery documentation.">
+  <meta name="theme-color" content="#101a2b">
+  <title>Audio Recovery — Veb Comand</title>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./">Veb Comand · Audio Recovery</a>
+      <nav class="header-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#limits">Limitations</a>
+        <a href="#build">Build</a>
+        <a href="#license">Licensing</a>
+        <a href="../ru/">Русский</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="hero">
+      <p class="eyebrow">OPEN SOURCE · LOCAL PROCESSING</p>
+      <h1>Help recover damaged audio files</h1>
+      <p>This recovery workflow is integrated into this Audacity-based project.
+        It writes a separate recovered copy and never modifies the original.</p>
+      <p class="notice">Audio is processed locally by the application on your
+        computer. The Render website hosts documentation only and does not
+        receive user audio.</p>
+    </div>
+
+    <section id="features">
+      <h2>Features</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>WAV and RF64</h3>
+          <p>Repairs selected header and size errors in PCM/IEEE-float WAV files.
+            RF64 supports files larger than 4 GiB.</p>
+        </article>
+        <article class="card">
+          <h3>Headerless RAW</h3>
+          <p>Set encoding, bit depth, channels, sample rate, byte order, and
+            starting offset, then preview a selected range.</p>
+        </article>
+        <article class="card">
+          <h3>Fragments and batches</h3>
+          <p>Separate WAV data chunks can be exported independently. Batch mode
+            handles WAV files or multiple RAW files with shared settings.</p>
+        </article>
+        <article class="card">
+          <h3>`.mc7` report package</h3>
+          <p>Creates a genuine LZMA2-compressed 7z archive with the original,
+            recovered WAV, and a readable `report.txt` describing format, sizes,
+            and repairs.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <h2>Workflow</h2>
+      <ol>
+        <li>In Audacity, choose <strong>File → Import → Recover damaged audio</strong>.</li>
+        <li>Select the source and a separate output path. For WAV files, review
+          the detected format and proposed repairs.</li>
+        <li>If the header is unavailable, choose RAW settings and preview a
+          range. These settings are assumptions, not recovered metadata.</li>
+        <li>Listen to the result after writing. You can import the copy into the
+          project, export separate fragments, or create an `.mc7` package.</li>
+      </ol>
+      <p>Batch mode asks whether inputs are WAV or headerless RAW. In RAW mode,
+        the same settings are applied to all selected files, and the first file
+        can be previewed before processing. A failure on one input is reported
+        without stopping the remaining files. Results and errors are saved in
+        `batch_recovery_report.txt`.</p>
+    </section>
+
+    <section id="limits">
+      <h2>Limitations and data safety</h2>
+      <ul>
+        <li>This tool cannot restore overwritten sectors and is not a substitute
+          for recovering data from storage media or backups.</li>
+        <li>Automatic WAV recovery still needs readable format metadata and
+          complete audio frames.</li>
+        <li>Automatic reconstruction of missing format metadata and repair of
+          compressed audio are not supported.</li>
+        <li>Listen carefully to RAW recovery results. Keep the original and do
+          not rely on the copy until you have checked it.</li>
+        <li>Cancellation removes incomplete output files; existing destination
+          files are not overwritten.</li>
+      </ul>
+    </section>
+
+    <section id="build">
+      <h2>Build and test</h2>
+      <p>A full build requires Audacity dependencies from
+        <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/BUILDING.md">BUILDING.md</a>
+        and LibArchive (`libarchive-dev` on Ubuntu). Example configuration
+        without Conan or VST3:</p>
+      <pre><code>cmake -S . -B /tmp/audacity-build -DCMAKE_BUILD_TYPE=Release \
+  -Daudacity_conan_enabled=Off -Daudacity_has_vst3=Off
+cmake --build /tmp/audacity-build --target Audacity -j2</code></pre>
+      <p>Focused recovery-core tests:</p>
+      <pre><code>c++ -std=c++17 -Wall -Wextra -Werror -Isrc \
+  tests/test_wav_recovery.cpp src/import/WavRecovery.cpp \
+  -larchive -o /tmp/test_wav_recovery
+/tmp/test_wav_recovery</code></pre>
+    </section>
+
+    <section id="license">
+      <h2>Licensing and attribution</h2>
+      <p>This project is based on Audacity. Repository files may use different
+        licenses, file-specific SPDX identifiers, and third-party notices. See
+        <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/LICENSE.txt">LICENSE.txt</a>
+        and the source headers. Moving documentation to a website does not
+        change the software license or remove its requirements. Documentation
+        is CC BY 3.0 unless otherwise stated for specific material.</p>
+      <p><a href="https://github.com/nazaroksenenko088-svg/Veb_comand">Source code on GitHub</a></p>
+    </section>
+
+    <footer class="site-footer">
+      <p>Veb Comand is an open project. This site serves documentation; audio
+        recovery runs locally in the application.</p>
+    </footer>
+  </main>
+</body>
+</html>

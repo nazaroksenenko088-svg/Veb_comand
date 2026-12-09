@@ -4,7 +4,19 @@ Changes in version 3.7.10
 
    * Added an initial WAV recovery tool under File > Import. It salvages complete
      audio frames from certain truncated or damaged PCM/IEEE-float WAV files and
-     saves a separate copy without modifying the original.
+     saves a separate copy without modifying the original. It previews the
+     detected format and planned repairs before writing, and supports progress
+     reporting and cancellation. The recovered copy can also be imported into
+     the current project after choosing and listening to a preview range;
+     recovery reparses the output before reporting success. RF64 WAV files,
+     including files larger than 4 GiB, are supported. If the WAV header cannot
+     be read, users can specify raw audio settings, preview a range, and save
+     the data as a new WAV copy. A recovery package can be saved as `.mc7`;
+     it contains a plain-text report with source/output filenames and sizes,
+     the original file, and the recovered WAV.
+     Separate complete data chunks can be exported as individual WAV fragments.
+     Multiple WAV or headerless raw files can be recovered in a batch with
+     per-file results and a plain-text batch report.
 
 Changes in version 3.7.9
 

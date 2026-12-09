@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Руководство по восстановлению аудио в Veb Comand.">
+  <meta name="theme-color" content="#101a2b">
+  <title>Восстановление аудио — Veb Comand</title>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./">Veb Comand · Восстановление аудио</a>
+      <nav class="header-links" aria-label="Основная навигация">
+        <a href="#features">Возможности</a>
+        <a href="#limits">Ограничения</a>
+        <a href="#build">Сборка</a>
+        <a href="#license">Лицензии</a>
+        <a href="../en/">English</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="hero">
+      <p class="eyebrow">ОТКРЫТЫЙ ПРОЕКТ · РАБОТА ЛОКАЛЬНО</p>
+      <h1>Помощник по восстановлению повреждённых аудиофайлов</h1>
+      <p>Инструмент встроен в эту версию Audacity. Он сохраняет восстановленный
+        результат в отдельный файл и не изменяет оригинал.</p>
+      <p class="notice">Аудиофайлы обрабатываются приложением на вашем компьютере.
+        Сайт Render содержит только документацию и не загружает пользовательское
+        аудио.</p>
+    </div>
+
+    <section id="features">
+      <h2>Возможности</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>WAV и RF64</h3>
+          <p>Исправление некоторых ошибок заголовков и размеров в PCM/IEEE-float
+            WAV. RF64 поддерживает файлы больше 4 ГБ.</p>
+        </article>
+        <article class="card">
+          <h3>RAW без заголовка</h3>
+          <p>Можно вручную задать кодирование, разрядность, каналы, частоту,
+            порядок байтов и начальное смещение, затем прослушать фрагмент.</p>
+        </article>
+        <article class="card">
+          <h3>Фрагменты и пакеты</h3>
+          <p>Отдельные WAV-блоки данных сохраняются как отдельные фрагменты.
+            Пакетный режим обрабатывает WAV или несколько RAW-файлов с общими
+            настройками.</p>
+        </article>
+        <article class="card">
+          <h3>Отчёт `.mc7`</h3>
+          <p>Создаётся настоящий 7z-архив с LZMA2: исходный файл, восстановленный
+            WAV и читаемый `report.txt` с форматом, размерами и исправлениями.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <h2>Как пользоваться</h2>
+      <ol>
+        <li>В Audacity откройте <strong>Файл → Импорт → Восстановить повреждённое аудио</strong>.</li>
+        <li>Выберите исходник и путь отдельной копии. Для WAV проверьте сводку
+          распознанного формата и предлагаемых исправлений.</li>
+        <li>Если заголовок недоступен, задайте параметры RAW и прослушайте
+          выбранный диапазон. Эти параметры являются предположением, а не
+          восстановленными метаданными.</li>
+        <li>После записи проверьте результат прослушиванием. Можно импортировать
+          копию в проект, извлечь отдельные фрагменты или создать `.mc7`.</li>
+      </ol>
+      <p>В пакетном режиме выберите WAV или RAW. Для RAW один набор параметров
+        применяется ко всем выбранным файлам; перед запуском можно прослушать
+        первый файл. Ошибка одного файла не должна останавливать обработку
+        остальных. Результаты и ошибки записываются в
+        `batch_recovery_report.txt`.</p>
+    </section>
+
+    <section id="limits">
+      <h2>Ограничения и безопасность данных</h2>
+      <ul>
+        <li>Инструмент не возвращает данные с перезаписанных секторов и не
+          заменяет восстановление с носителя или резервной копии.</li>
+        <li>Для автоматического WAV-восстановления должны сохраниться данные
+          формата и полные аудиокадры.</li>
+        <li>Автоматическая реконструкция отсутствующей метаинформации и ремонт
+          сжатого аудио не поддерживаются.</li>
+        <li>RAW-настройки нужно проверить на слух. Сохраняйте оригинал и не
+          полагайтесь на копию, пока не проверили её.</li>
+        <li>При отмене незавершённый выходной файл удаляется; существующие
+          файлы назначения не перезаписываются.</li>
+      </ul>
+    </section>
+
+    <section id="build">
+      <h2>Сборка и тестирование</h2>
+      <p>Для полной сборки нужны зависимости Audacity из
+        <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/BUILDING.md">BUILDING.md</a>
+        и LibArchive (на Ubuntu — пакет `libarchive-dev`). Пример команды для
+        конфигурации без Conan и VST3:</p>
+      <pre><code>cmake -S . -B /tmp/audacity-build -DCMAKE_BUILD_TYPE=Release \
+  -Daudacity_conan_enabled=Off -Daudacity_has_vst3=Off
+cmake --build /tmp/audacity-build --target Audacity -j2</code></pre>
+      <p>Целевые тесты ядра восстановления:</p>
+      <pre><code>c++ -std=c++17 -Wall -Wextra -Werror -Isrc \
+  tests/test_wav_recovery.cpp src/import/WavRecovery.cpp \
+  -larchive -o /tmp/test_wav_recovery
+/tmp/test_wav_recovery</code></pre>
+    </section>
+
+    <section id="license">
+      <h2>Лицензия и происхождение</h2>
+      <p>Проект основан на Audacity. В репозитории есть файлы с разными
+        лицензиями, отдельными SPDX-обозначениями и уведомлениями сторонних
+        компонентов. Смотрите
+        <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/LICENSE.txt">LICENSE.txt</a>
+        и заголовки исходных файлов. Перенос документации на сайт не изменяет
+        лицензию кода и не отменяет её требований. Документация — CC BY 3.0,
+        если для конкретного материала не указано иное.</p>
+      <p><a href="https://github.com/nazaroksenenko088-svg/Veb_comand">Исходный код на GitHub</a></p>
+    </section>
+
+    <footer class="site-footer">
+      <p>Открытый проект Veb Comand. Сайт публикует документацию; обработка аудио
+        выполняется локально в приложении.</p>
+    </footer>
+  </main>
+</body>
+</html>

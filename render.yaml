@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: veb-comand-audio-recovery-docs
+    runtime: static
+    buildCommand: echo "Publishing static documentation"
+    staticPublishPath: ./website

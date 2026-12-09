@@ -15,6 +15,7 @@ if( NOT CMAKE_SYSTEM_NAME MATCHES "Windows|Darwin" )
 endif()
 
 audacity_find_package(ZLIB REQUIRED)
+audacity_find_package(LibArchive REQUIRED CONAN_PACKAGE_NAME libarchive)
 audacity_find_package(PNG QUIET CONAN_PACKAGE_NAME libpng)
 audacity_find_package(JPEG QUIET CONAN_PACKAGE_NAME libjpeg-turbo)
 

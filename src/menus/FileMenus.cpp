@@ -429,7 +429,7 @@ void OnImportRaw(const CommandContext &context)
 void OnRecoverWav(const CommandContext &context)
 {
    auto &window = GetProjectFrame(context.project);
-   ShowWavRecoveryDialog(&window);
+   ShowWavRecoveryDialog(context.project, &window);
 }
 
 void OnExit(const CommandContext &WXUNUSED(context) )
@@ -553,7 +553,7 @@ auto FileMenu()
                AudioIONotBusyFlag() ),
             Command( wxT("ImportRaw"), XXO("&Raw Data..."), OnImportRaw,
                AudioIONotBusyFlag() ),
-            Command( wxT("RecoverWav"), XXO("Recover damaged WAV..."),
+            Command( wxT("RecoverWav"), XXO("Recover damaged audio..."),
                OnRecoverWav, AudioIONotBusyFlag() )
          )
       ),

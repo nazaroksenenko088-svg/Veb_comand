@@ -1,29 +1,50 @@
-# Audacity
+# Veb Comand Audio Recovery
 
+An open-source audio-recovery workflow built into this Audacity-based project.
+It creates a separate recovered copy and does not modify the source recording.
+Recovery runs locally in the application; the documentation website does not
+receive or process audio files.
 
-[**Audacity**](https://www.audacityteam.org) is an easy-to-use, multi-track audio editor and recorder for Windows, macOS, GNU/Linux and other operating systems.
+**Documentation:** [Русский](https://veb-comand-audio-recovery-docs.onrender.com/ru/)
+· [English](https://veb-comand-audio-recovery-docs.onrender.com/en/)
 
-- **Recording** from any real or virtual audio device that is available to the host system.
-- **Export / Import** a wide range of audio formats, extensible with FFmpeg.
-- **High quality** using 32-bit float audio processing.
-- **Plugin Support** for multiple audio plugin formats, including VST, LV2, and AU.
-- **Macros** for chaining commands and batch processing.
-- **Scripting** in Python, Perl, or any other language that supports named pipes.
-- **Nyquist** a powerful built-in scripting language that may also be used to create plugins.
-- **Editing** multi-track editing with sample accuracy and arbitrary sample rates.
-- **Accessibility** for VI users.
-- **Analysis and visualization** tools to analyze audio or other signal data.
+## What it can do
 
-## Users
+- Repair selected damaged or truncated PCM/IEEE-float WAV and RF64 files,
+  including RF64 files larger than 4 GiB.
+- Interpret headerless audio with explicitly selected RAW settings and preview
+  the result before saving.
+- Export separate complete WAV data chunks as individual fragments.
+- Batch-process WAV files or headerless RAW files using one shared RAW format.
+- Create a genuine `.mc7` 7z archive containing the original, recovered WAV,
+  and a readable text report.
 
-For end users, the latest Windows and macOS release version of Audacity is available from the [Audacity website](https://www.audacityteam.org/download/).
-Help with using Audacity is available [here](https://audacityteam.org/help/).
+It cannot recover overwritten sectors, reconstruct missing audio-format
+metadata automatically, or repair compressed audio. RAW settings are
+assumptions; always listen to the result and keep the original file.
 
-## Developers
-Build instructions are available [here](https://github.com/audacity/audacity/blob/master/BUILDING.md).
+## Build and test
 
-Additional development resources may be found [here](https://audacity.gitbook.io/dev/).
+See the upstream [Audacity build instructions](BUILDING.md). The recovery
+feature also needs LibArchive development files (`libarchive-dev` on Ubuntu).
+Feature usage, recovery limitations, and focused test commands are on the
+[documentation site](https://veb-comand-audio-recovery-docs.onrender.com/en/).
 
-## License
+## Publish the documentation site
 
-Audacity is open source software licensed GPLv3. Most code files are GPLv2-or-later, with the notable exceptions being /lib-src (which contains third party libraries), as well as VST3-related code. Documentation is licensed CC-by 3.0 unless otherwise noted. Details can be found in the [license file](LICENSE.txt).
+The site uses Render's free Static Site hosting and needs no server-side
+runtime or audio-upload service (monthly bandwidth and build-minute allowances
+still apply). In Render, create a Blueprint from this repository and select
+the `audacity3-base` branch; [`render.yaml`](render.yaml) publishes `website/`.
+After deployment, Render provides the HTTPS site URL.
+
+## License and attribution
+
+This repository is based on Audacity and includes code with different license
+terms. Read [LICENSE.txt](LICENSE.txt), preserve each source file's SPDX
+identifier, and retain third-party notices. Moving documentation to a website
+does not change the license of the software or remove license obligations.
+Documentation is CC BY 3.0 unless otherwise stated in the applicable notices.
+
+The Render static-site configuration is in [`render.yaml`](render.yaml); the
+website sources are in [`website/`](website/).

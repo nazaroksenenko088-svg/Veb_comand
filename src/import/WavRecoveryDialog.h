@@ -4,7 +4,8 @@
 #define __AUDACITY_WAV_RECOVERY_DIALOG__
 
 class wxWindow;
+class AudacityProject;
 
-void ShowWavRecoveryDialog(wxWindow *parent);
+void ShowWavRecoveryDialog(AudacityProject &project, wxWindow *parent);
 
 #endif
