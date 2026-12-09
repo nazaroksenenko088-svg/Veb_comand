@@ -115,7 +115,6 @@ env:
 jobs:
   build_linux:
     name: ${{ matrix.config.name }}
-    if: ${{ inputs.build_level != 'release' || matrix.config.postfix == '-22.04' }}
     runs-on: ubuntu-latest
     container:
       image: ${{ matrix.config.os }}
@@ -127,6 +126,7 @@ jobs:
           os: ubuntu:20.04
           force_gcc11: false
           postfix: '-20.04'
+          package_label: ubuntu-20.04
 #        - name: Ubuntu 20.04 AppImage (x86_64, gcc 11)
 #          os: ubuntu-20.04
 #          force_gcc11: true
@@ -135,6 +135,7 @@ jobs:
           os: ubuntu:22.04
           force_gcc11: false
           postfix: '-22.04'
+          package_label: ubuntu-22.04
     steps:
     - name: Setup Dependencies
       uses: audacity/audacity-actions/dependencies@v7
@@ -149,7 +150,9 @@ jobs:
         build_type: ${{ env.BUILD_TYPE }}
         configuration_types: ${{ env.CONFIGURATION_TYPES }}
         build_level: ${{ env.BUILD_LEVEL }}
-        cmake_options: ${{ env.CONFIGURE_CMAKE_OPTIONS }}
+        cmake_options: |
+          ${{ env.CONFIGURE_CMAKE_OPTIONS }}
+          -DAUDACITY_ARCH_LABEL=${{ matrix.config.package_label }}
     - name: Build
       uses: audacity/audacity-actions/build@v7
     - name: Test
