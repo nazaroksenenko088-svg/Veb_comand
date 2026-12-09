@@ -1,5 +1,11 @@
 List of significant changes and bug fixes going back to version 1.1.0
 
+Changes in version 3.7.10
+
+   * Added an initial WAV recovery tool under File > Import. It salvages complete
+     audio frames from certain truncated or damaged PCM/IEEE-float WAV files and
+     saves a separate copy without modifying the original.
+
 Changes in version 3.7.9
 
 This is a patch release. It contains the following changes:
