@@ -64,6 +64,7 @@ jobs:
           generator: Visual Studio 17 2022
           arch: x64
           build_type: Release
+          configuration_types: Release
           build_level: release
           cmake_options: |
             -Daudacity_has_networking=On
