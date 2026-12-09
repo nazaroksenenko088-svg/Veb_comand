@@ -39,3 +39,4 @@ def validate_remotes():
 
     add_remote('audacity-recipes-conan2', 'https://artifactory.audacityteam.org/artifactory/api/conan/audacity-recipes-conan2')
     add_remote('audacity-binaries-conan2', 'https://artifactory.audacityteam.org/artifactory/api/conan/audacity-binaries-conan2')
+    add_remote('conancenter', 'https://center2.conan.io')

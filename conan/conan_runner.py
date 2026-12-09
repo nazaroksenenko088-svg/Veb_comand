@@ -97,7 +97,7 @@ if __name__ == '__main__':
         profiles = Profiles(args)
 
         for build_type, host_profile in profiles.host_profile_paths:
-            remotes = ['audacity-recipes-conan2']
+            remotes = ['audacity-recipes-conan2', 'conancenter']
             if not (args.force_build or args.disallow_prebuilt):
                 remotes.insert(0, 'audacity-binaries-conan2')
 

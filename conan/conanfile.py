@@ -83,6 +83,11 @@ class AudacityDependency:
     def copy_files(self, conanfile, dependency_info):
         global_copy_files(conanfile, dependency_info)
 
+@dataclass
+class ConanCenterDependency(AudacityDependency):
+    def reference(self, conanfile):
+        return f"{self.name}/{self.version}"
+
 # Dataclass that holds the information about the wxWidgets dependency
 @dataclass
 class wxWidgetsAudacityDependency:
@@ -181,7 +186,7 @@ class AudacityConan(ConanFile):
     # List of Audacity dependencies
     _dependencies = [
         AudacityDependency("zlib", "1.3.1"),
-        AudacityDependency("libarchive", "3.7.7"),
+        ConanCenterDependency("libarchive", "3.7.7"),
         AudacityDependency("libpng", "1.6.50"),
         AudacityDependency("expat", "2.5.0"),
         AudacityDependency("libjpeg-turbo", "2.1.5"),
