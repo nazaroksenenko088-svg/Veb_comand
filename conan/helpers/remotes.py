@@ -22,7 +22,7 @@ def add_remote(name:str, url:str) -> None:
         if remote['name'] != name:
             continue
         if remote['url'] != url:
-            subprocess.check_call([get_conan(), 'remote', 'update', '--url', name], stdin=subprocess.DEVNULL)
+            subprocess.check_call([get_conan(), 'remote', 'update', '--url', url, name], stdin=subprocess.DEVNULL)
         return
 
     subprocess.check_call([get_conan(), 'remote', 'add', name, url], stdin=subprocess.DEVNULL)
