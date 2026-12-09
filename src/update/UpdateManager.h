@@ -10,7 +10,7 @@
 
 #include "VersionId.h"
 #include "UpdateDataStructures.h"
-#include "UpdateDataParser.h"
+#include "UpdateFeedMigrationParser.h"
 
 #include "Prefs.h"
 #include "BasicUI.h"
@@ -22,7 +22,7 @@
 
 #include <iostream>
 #include <fstream>
-#include <mutex>
+#include <atomic>
 
 /// A class that managing of updates.
 /**
@@ -51,7 +51,7 @@ public:
     void UpdatePrefs() override;
 
 private:
-    UpdateDataParser mUpdateDataParser;
+    UpdateFeedMigrationParser mUpdateFeedParser;
     UpdateDataFeed mUpdateDataFeed;
 
     wxTimer mTimer;
@@ -72,10 +72,10 @@ private:
     std::unique_ptr<BasicUI::ProgressDialog> mProgressDialog;
 
     std::string mAudacityInstallerPath;
+    std::string mInstallerSha256;
     std::ofstream mAudacityInstaller;
 
-    std::mutex mUpdateMutex;
-    bool mOnProgress{ false };
+    std::atomic_bool mOnProgress{ false };
     bool mSendAnonymousUsageInfo{ false };
 
 public:

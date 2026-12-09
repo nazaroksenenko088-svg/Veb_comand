@@ -17,7 +17,9 @@ public:
     UpdateFeedMigrationParser() = default;
     ~UpdateFeedMigrationParser() = default;
 
-    bool ParseRelease(const std::string& jsonData, ReleaseInfo& releaseInfo);
+    bool ParseRelease(
+       const std::string& jsonData, ReleaseInfo& releaseInfo,
+       bool requireVerifiedWindowsInstaller = false);
     bool ParseReleasesFeed(const std::string& jsonData, ReleasesFeed& releasesFeed);
 
     const std::string& GetLastError() const { return mLastError; }
@@ -31,7 +33,7 @@ private:
         Universal  // Universal binary (macOS) - works natively on all architectures
     };
 
-    std::string GetPlatformFileSuffix() const;
+    std::string GetPlatformFileSuffix(bool requireVerifiedWindowsInstaller) const;
     std::string GetAssetArchitecture(const std::string& assetName) const;
     ArchitectureMatch GetArchitectureMatch(const std::string& assetArch) const;
 

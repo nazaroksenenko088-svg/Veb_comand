@@ -9,8 +9,10 @@
 
 #include "WavRecovery.h"
 
+#if !defined(WAV_RECOVERY_NO_LIBARCHIVE)
 #include <archive.h>
 #include <archive_entry.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -663,6 +665,7 @@ void WritePatch(std::vector<Patch> &patches, std::uint64_t offset,
    patches.push_back(patch);
 }
 
+#if !defined(WAV_RECOVERY_NO_LIBARCHIVE)
 struct ArchiveOutput
 {
    FILE *file {};
@@ -746,6 +749,7 @@ void AddArchiveFile(struct archive *writer, const std::string &entryName,
          ? archive_error_string(writer)
          : "Could not finish recovery package entry.");
 }
+#endif
 
 WavRecovery::FragmentReport ScanFragments(FILE *source)
 {
@@ -1395,6 +1399,14 @@ void WavRecovery::CreateRecoveryPackage(
    const std::string &reportText,
    const ProgressCallback &progress)
 {
+#if defined(WAV_RECOVERY_NO_LIBARCHIVE)
+   (void)package;
+   (void)original;
+   (void)recovered;
+   (void)reportText;
+   (void)progress;
+   Fail("MC7 packages are unavailable in this build.");
+#else
    if (!std::filesystem::exists(original) || !std::filesystem::exists(recovered))
       Fail("The recovery package source files do not exist.");
    if (std::filesystem::exists(package))
@@ -1496,4 +1508,5 @@ void WavRecovery::CreateRecoveryPackage(
    std::error_code ignored;
    if (temporaryReportCreated)
       std::filesystem::remove(reportPath, ignored);
+#endif
 }

@@ -12,6 +12,7 @@ struct ReleaseAsset
     std::string name;
     std::string downloadUrl;
     std::string arch;
+    std::string sha256;
 };
 
 
@@ -23,6 +24,7 @@ struct ReleaseInfo
 
     std::string fileName;
     std::string fileUrl;
+    std::string sha256;
 
     std::vector<ReleaseAsset> assets;
 

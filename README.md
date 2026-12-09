@@ -19,6 +19,12 @@ receive or process audio files.
 - Create a genuine `.mc7` 7z archive containing the original, recovered WAV,
   and a readable text report.
 
+An initial native Android recovery app is in [`android/`](android/). It is
+configured for Android 12–16 and handles one WAV/RF64 or RAW file at a time;
+APK and device compatibility still need verification. It does not yet include
+the desktop preview, fragment, batch, or MC7 workflows. Android 17 remains in
+beta and awaits a stable SDK and platform testing.
+
 It cannot recover overwritten sectors, reconstruct missing audio-format
 metadata automatically, or repair compressed audio. RAW settings are
 assumptions; always listen to the result and keep the original file.
@@ -29,6 +35,15 @@ See the upstream [Audacity build instructions](BUILDING.md). The recovery
 feature also needs LibArchive development files (`libarchive-dev` on Ubuntu).
 Feature usage, recovery limitations, and focused test commands are on the
 [documentation site](https://veb-comand-audio-recovery-docs.onrender.com/en/).
+Android build requirements and current mobile limitations are documented in
+[`android/README.md`](android/README.md).
+
+Windows release builds include an opt-in Orion Audio update checker. It only
+uses this repository's GitHub Releases, verifies the installer SHA-256 digest,
+and asks before running the downloaded installer. A draft release must match
+the `AUDACITY_VERSION.RELEASE.REVISION` in `CMakeLists.txt`; the release
+workflow builds and attaches the Windows x64 installer. No Orion Audio release
+has been published yet. Linux, macOS, and Android updating are not included.
 
 ## Publish the documentation site
 

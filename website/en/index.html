@@ -93,8 +93,32 @@
       </ul>
     </section>
 
+    <section id="android">
+      <h2>Android</h2>
+      <p>A separate native app is under development and configured for API
+        31–36 (Android 12–16). APK and device behavior still need verification;
+        the current prototype processes one WAV/RF64 or RAW file per run.
+        Preview, progress and cancellation, batch recovery, fragment export,
+        and `.mc7` packaging remain desktop-only. Large inputs need additional
+        free space in the app's temporary storage.</p>
+      <p>Android 17 is currently in beta; it will be added to the verified
+        support matrix after a stable SDK and emulator/device testing. Build instructions and
+        current limitations are in
+        <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/android/README.md">android/README.md</a>.</p>
+    </section>
+
     <section id="build">
       <h2>Build and test</h2>
+      <p>Windows release builds can check this repository's GitHub Releases.
+        The updater downloads only an Orion Audio Windows installer, verifies
+        its SHA-256 digest from GitHub's release metadata, and asks before
+        launching it. Create a draft release whose <code>vX.Y.Z</code> tag
+        matches the three version values in <code>CMakeLists.txt</code>; the
+        <code>release-windows.yml</code> workflow builds and attaches the
+        Windows x64 installer. Publish the draft after the workflow succeeds.
+        No release has been published yet. Linux, macOS, and Android auto-update
+        support are not included; installers are not code-signed and Windows
+        may display its usual security warning.</p>
       <p>A full build requires Audacity dependencies from
         <a href="https://github.com/nazaroksenenko088-svg/Veb_comand/blob/audacity3-base/BUILDING.md">BUILDING.md</a>
         and LibArchive (`libarchive-dev` on Ubuntu). Example configuration

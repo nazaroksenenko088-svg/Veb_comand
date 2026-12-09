@@ -9,6 +9,7 @@
 
 #include "UpdateManager.h"
 
+#include "crypto/SHA256.h"
 #include "Prefs.h"
 #include "UpdatePopupDialog.h"
 #include "UpdateNoticeDialog.h"
@@ -32,19 +33,23 @@
 #include <wx/stdpaths.h>
 #include <wx/filename.h>
 #include <wx/tokenzr.h>
+#include <wx/msgdlg.h>
 
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
 #include <cstdint>
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdio>
 
 #define UPDATE_LOCAL_TESTING 0
 
 static const char* prefsUpdateScheduledTime = "/Update/UpdateScheduledTime";
 static BoolSetting prefUpdatesNoticeShown { wxT("/Update/UpdateNoticeShown"), false };
 static StringSetting prefShownNotifications { wxT("/Update/ShownNotifications"), wxEmptyString };
-static StringSetting perfAudioComUserId { wxT("/cloud/audiocom/userId"), wxEmptyString };
 
 using Clock = std::chrono::system_clock;
 using TimePoint = Clock::time_point;
@@ -55,6 +60,38 @@ constexpr Duration updatesCheckInterval = std::chrono::minutes(1);
 #else
 constexpr Duration updatesCheckInterval = std::chrono::hours(12);
 #endif
+
+namespace
+{
+bool VerifyInstallerChecksum(
+   const std::string& path, const std::string& expectedSha256)
+{
+   std::ifstream installer(path, std::ios::binary);
+   if (!installer)
+      return false;
+
+   crypto::SHA256 hasher;
+   std::array<char, 64 * 1024> buffer {};
+   while (installer)
+   {
+      installer.read(buffer.data(), buffer.size());
+      const auto bytesRead = installer.gcount();
+      if (bytesRead > 0)
+         hasher.Update(buffer.data(), static_cast<std::size_t>(bytesRead));
+   }
+
+   if (!installer.eof())
+      return false;
+
+   std::string actualSha256 = hasher.Finalize();
+   std::string normalizedExpected = expectedSha256;
+   std::transform(
+      normalizedExpected.begin(), normalizedExpected.end(),
+      normalizedExpected.begin(),
+      [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+   return actualSha256 == normalizedExpected;
+}
+} // namespace
 
 enum { ID_TIMER = wxID_HIGHEST + 1 };
 
@@ -109,33 +146,40 @@ VersionPatch UpdateManager::GetVersionPatch() const
 
 void UpdateManager::GetUpdates(bool ignoreNetworkErrors, bool configurableNotification)
 {
+    if (mOnProgress.exchange(true))
+        return;
 
-    const audacity::network_manager::Request request(GetUpdatesUrl());
+    audacity::network_manager::Request request(GetUpdatesUrl());
+    request.setHeader(
+       audacity::network_manager::common_headers::Accept,
+       "application/vnd.github+json");
     auto response = audacity::network_manager::NetworkManager::GetInstance().doGet(request);
 
     mUpdateDataFeed = {};
     response->setRequestFinishedCallback([response, ignoreNetworkErrors, configurableNotification, this](audacity::network_manager::IResponse*) {
-
-        // We don't' want to duplicate the updates checking if that already launched.
-        {
-            std::lock_guard<std::mutex> lock(mUpdateMutex);
-            if (mOnProgress)
-            {
-                response->abort();
-                return;
-            }
-            mOnProgress = true;
-        }
-
         using namespace BasicUI;
         auto gAudioIO = AudioIO::Get();
-        if (response->getError() != audacity::network_manager::NetworkError::NoError)
+        if (response->getHTTPCode() == audacity::network_manager::HttpCode::NotFound)
+        {
+            if (!configurableNotification)
+            {
+                gAudioIO->CallAfterRecording([] {
+                    NoUpdatesAvailableDialog(nullptr).ShowModal();
+                });
+            }
+
+            mOnProgress = false;
+            return;
+        }
+
+        if (response->getError() != audacity::network_manager::NetworkError::NoError ||
+            response->getHTTPCode() != audacity::network_manager::HttpCode::OK)
         {
            if (!ignoreNetworkErrors)
            {
               gAudioIO->CallAfterRecording([] {ShowErrorDialog( {},
                  XC("Error checking for update", "update dialog"),
-                 XC("Unable to connect to Audacity update server.", "update dialog"),
+                 XC("Unable to connect to the Orion Audio release service.", "update dialog"),
                  wxString(),
                  ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
               });
@@ -145,7 +189,9 @@ void UpdateManager::GetUpdates(bool ignoreNetworkErrors, bool configurableNotifi
            return;
         }
 
-        if (!mUpdateDataParser.Parse(response->readAll<UpdateDataFeed::UpdateDataFormat>(), &mUpdateDataFeed))
+        ReleaseInfo releaseInfo;
+        if (!mUpdateFeedParser.ParseRelease(
+               response->readAll<std::string>(), releaseInfo, true))
         {
            if (!ignoreNetworkErrors)
            {
@@ -161,11 +207,54 @@ void UpdateManager::GetUpdates(bool ignoreNetworkErrors, bool configurableNotifi
            return;
         }
 
+        if (!releaseInfo.IsValid() || releaseInfo.sha256.size() != 64)
+        {
+           if (!ignoreNetworkErrors)
+           {
+              gAudioIO->CallAfterRecording([] {ShowErrorDialog( {},
+                 XC("No compatible installer is available.", "update dialog"),
+                 XC("This release has no verified Windows x64 installer.", "update dialog"),
+                 wxString(),
+                 ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
+              });
+           }
+
+           mOnProgress = false;
+           return;
+        }
+
+        wxString releaseVersion = wxString::FromUTF8(releaseInfo.version.c_str());
+        VersionId version = VersionId::ParseFromString(releaseVersion);
+        if (version == VersionId{})
+        {
+           if (!ignoreNetworkErrors)
+           {
+              gAudioIO->CallAfterRecording([] {ShowErrorDialog( {},
+                 XC("Error checking for update", "update dialog"),
+                 XC("Update data was corrupted.", "update dialog"),
+                 wxString(),
+                 ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
+              });
+           }
+
+           mOnProgress = false;
+           return;
+        }
+
+        mUpdateDataFeed.versionPatch.version = version;
+        mUpdateDataFeed.versionPatch.download =
+           wxString::FromUTF8(releaseInfo.fileUrl.c_str());
+        mUpdateDataFeed.versionPatch.releaseNotesUrl =
+           "https://github.com/nazaroksenenko088-svg/Veb_comand/releases/latest";
+        mInstallerSha256 = releaseInfo.sha256;
+
 #if UPDATE_LOCAL_TESTING == 0
         if (mUpdateDataFeed.versionPatch.version > CurrentBuildVersion())
 #endif
         {
-            gAudioIO->CallAfterRecording([this, ignoreNetworkErrors, configurableNotification] {
+            gAudioIO->CallAfterRecording(
+               [this, configurableNotification,
+                assetFileName = releaseInfo.fileName] {
                 UpdatePopupDialog dlg(nullptr, mUpdateDataFeed.versionPatch, configurableNotification);
                 const int code = dlg.ShowModal();
 
@@ -175,70 +264,115 @@ void UpdateManager::GetUpdates(bool ignoreNetworkErrors, bool configurableNotifi
                     auto downloadResponse = audacity::network_manager::NetworkManager::GetInstance().doGet(downloadRequest);
 
                     // Called once, when downloading is real will finish.
-                    downloadResponse->setRequestFinishedCallback([downloadResponse, ignoreNetworkErrors, this](audacity::network_manager::IResponse*) {
+                    downloadResponse->setRequestFinishedCallback([downloadResponse, this](audacity::network_manager::IResponse*) {
                         // First - close all opened resources.
                         wxTheApp->CallAfter([this]{ mProgressDialog.reset(); });
 
                         if (mAudacityInstaller.is_open())
-                            mAudacityInstaller.close();
-
-                        if (downloadResponse->getError() != audacity::network_manager::NetworkError::NoError)
                         {
-                            if (!ignoreNetworkErrors)
-                            {
-                                wxTheApp->CallAfter([] {ShowErrorDialog( {},
-                                  XC("Error downloading update", "update dialog"),
-                                  XC("Can't open the Audacity download link.", "update dialog"),
-                                  wxString(),
-                                  ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
-                               });
-                            }
+                            mAudacityInstaller.flush();
+                            mAudacityInstaller.close();
+                        }
+
+                        if (downloadResponse->getError() != audacity::network_manager::NetworkError::NoError ||
+                            downloadResponse->getHTTPCode() != audacity::network_manager::HttpCode::OK)
+                        {
+                            std::remove(mAudacityInstallerPath.c_str());
+                            wxTheApp->CallAfter([] {ShowErrorDialog( {},
+                              XC("Error downloading update", "update dialog"),
+                              XC("Can't open the Orion Audio installer download.", "update dialog"),
+                              wxString(),
+                              ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
+                           });
 
                             mOnProgress = false;
                             return;
                         }
 
-                        const wxPlatformInfo& info = wxPlatformInfo::Get();
-                        if ((info.GetOperatingSystemId() & wxOS_WINDOWS) ||
-                            info.GetOperatingSystemId() & wxOS_MAC)
+                        if (!wxFileName(mAudacityInstallerPath).Exists() ||
+                            wxFileName(mAudacityInstallerPath).GetSize() == 0 ||
+                            !VerifyInstallerChecksum(mAudacityInstallerPath, mInstallerSha256))
                         {
-                            if (wxFileName(mAudacityInstallerPath).Exists())
-                            {
-                                std::string cmd = info.GetOperatingSystemId() & wxOS_MAC ? "Open " + mAudacityInstallerPath : mAudacityInstallerPath;
-                                wxTheApp->CallAfter([cmd] { wxExecute(cmd, wxEXEC_ASYNC); });
-                            }
+                            std::remove(mAudacityInstallerPath.c_str());
+                            wxTheApp->CallAfter([] {ShowErrorDialog( {},
+                              XC("Error downloading update", "update dialog"),
+                              XC("The downloaded installer failed its integrity check.", "update dialog"),
+                              wxString(),
+                              ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
+                           });
+                            mOnProgress = false;
+                            return;
                         }
 
+                        const wxString installerPath =
+                           wxString::FromUTF8(mAudacityInstallerPath.c_str());
+                        wxTheApp->CallAfter([installerPath] {
+                           if (wxMessageBox(
+                                  XO("The update was downloaded to %s. Run the installer now?")
+                                     .Format(installerPath).Translation(),
+                                  XO("Orion Audio update").Translation(),
+                                  wxYES_NO | wxICON_QUESTION) == wxYES)
+                           {
+                              if (wxExecute(
+                                     wxString("\"") + installerPath + "\"",
+                                     wxEXEC_ASYNC) == -1)
+                              {
+                                 ShowErrorDialog( {},
+                                    XC("Installer could not be started.", "update dialog"),
+                                    XC("Open the downloaded installer manually.", "update dialog"),
+                                    wxString(),
+                                    ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
+                              }
+                           }
+                        });
                         mOnProgress = false;
                         }
                     );
 
-                    auto audacityPatchFilename = wxFileName(mUpdateDataFeed.versionPatch.download).GetName();
+                    auto releaseAssetName =
+                       wxFileName(wxString::FromUTF8(assetFileName.c_str()));
+                    const wxString uniqueInstallerName =
+                       releaseAssetName.GetName() + "-" +
+                       audacity::Uuid::Generate().ToHexString();
 
-                    mProgressDialog = BasicUI::MakeProgress(XO("Audacity update"), XO("Downloading %s").Format(audacityPatchFilename));
+                    mProgressDialog = BasicUI::MakeProgress(
+                       XO("Orion Audio update"),
+                       XO("Downloading %s").Format(releaseAssetName.GetFullName()));
                     wxASSERT(mProgressDialog);
 
-                    wxString installerExtension;
-                    const wxPlatformInfo& info = wxPlatformInfo::Get();
-                    if (info.GetOperatingSystemId() & wxOS_WINDOWS)
-                        installerExtension = "exe";
-                    else if(info.GetOperatingSystemId() & wxOS_MAC)
-                        installerExtension = "dmg";
-
                     mAudacityInstallerPath = wxFileName(
-                        wxStandardPaths::Get().GetUserDir(wxStandardPaths::Dir_Downloads), audacityPatchFilename, installerExtension)
+                        wxStandardPaths::Get().GetUserDir(wxStandardPaths::Dir_Downloads),
+                        uniqueInstallerName,
+                        releaseAssetName.GetExt())
                         .GetFullPath()
                         .ToStdString();
 
                     mAudacityInstaller.open(mAudacityInstallerPath, std::ios::binary);
+                    if (!mAudacityInstaller.is_open())
+                    {
+                        mProgressDialog.reset();
+                        wxTheApp->CallAfter([] {ShowErrorDialog( {},
+                          XC("Error downloading update", "update dialog"),
+                          XC("Unable to create the installer file in Downloads.", "update dialog"),
+                          wxString(),
+                          ErrorDialogOptions{ ErrorDialogType::ModalErrorReport });
+                       });
+                        mOnProgress = false;
+                        return;
+                    }
 
                     // Called each time, since downloading for update progress status.
                     downloadResponse->setDownloadProgressCallback(
-                        [this](int64_t current, int64_t expected) {
+                        [this, downloadResponse](int64_t current, int64_t expected) {
 
-                        wxTheApp->CallAfter([this, current, expected]{
+                        wxTheApp->CallAfter([this, downloadResponse, current, expected]{
                             if(mProgressDialog != nullptr)
-                                mProgressDialog->Poll(current, expected);
+                            {
+                                const auto result =
+                                   mProgressDialog->Poll(current, expected);
+                                if (result != BasicUI::ProgressResult::Success)
+                                   downloadResponse->abort();
+                            }
                         });
                     }
                     );
@@ -252,7 +386,8 @@ void UpdateManager::GetUpdates(bool ignoreNetworkErrors, bool configurableNotifi
                             size_t bytes = downloadResponse->readData(buffer.data(), buffer.size());
 
                             if (mAudacityInstaller.is_open())
-                                mAudacityInstaller.write(buffer.data(), buffer.size());
+                                mAudacityInstaller.write(
+                                   buffer.data(), static_cast<std::streamsize>(bytes));
                         }
                         }
                     );
@@ -352,25 +487,7 @@ bool UpdateManager::IsTimeForUpdatesChecking()
 
 std::string UpdateManager::GetUpdatesUrl() const
 {
-   #if AUDACITY_BUILD_LEVEL == 0
-      std::string url = "https://updates.audacityteam.org/builds/alpha.xml";
-   #elif AUDACITY_BUILD_LEVEL == 1
-      std::string url = "https://updates.audacityteam.org/builds/beta.xml";
-   #else
-      std::string url = "https://updates.audacityteam.org/feed/latest.xml";
-   #endif
-
-   if (SendAnonymousUsageInfo->Read())
-   {
-      url += "?audacity-instance-id=" + InstanceId->Read().ToStdString();
-
-      if (!perfAudioComUserId.Read().IsEmpty())
-      {
-         url += "&user_id=" + perfAudioComUserId.Read().ToStdString();
-      }
-   }
-
-   return url;
+   return "https://api.github.com/repos/nazaroksenenko088-svg/Veb_comand/releases/latest";
 }
 
 std::string UpdateManager::GetOptOutUrl() const {

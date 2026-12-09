@@ -29,7 +29,7 @@ END_EVENT_TABLE()
 IMPLEMENT_CLASS (UpdatePopupDialog, wxDialogWrapper)
 
 UpdatePopupDialog::UpdatePopupDialog (wxWindow* parent, const VersionPatch& versionPatch, bool configurableNotification)
-    : wxDialogWrapper (parent, -1, XC("Update Audacity", "update dialog"),
+    : wxDialogWrapper (parent, -1, XC("Update Orion Audio", "update dialog"),
         wxDefaultPosition, wxDefaultSize,
         wxCAPTION),
       mVersionPatch(versionPatch)
@@ -54,7 +54,7 @@ UpdatePopupDialog::UpdatePopupDialog (wxWindow* parent, const VersionPatch& vers
             S.Prop(1).AddSpace(1, 0, 1);
 
             S.Id (wxID_NO).AddButton (XC ("&Skip", "update dialog"));
-            S.Id (wxID_YES).AddButton (XC("&Install update", "update dialog"));
+            S.Id (wxID_YES).AddButton (XC("&Download update", "update dialog"));
 
             S.SetBorder (5);
         }
@@ -108,7 +108,7 @@ HtmlWindow* UpdatePopupDialog::AddHtmlContent (wxWindow* parent)
     informationStr
         << wxT("<html><body><h3>")
         // i18n-hint Substitution of version number for %s.
-                   << XC("Audacity %s is available!", "update dialog")
+                   << XC("Orion Audio %s is available!", "update dialog")
                          .Format(
                             mVersionPatch.version.GetString() + versionPostfix)
                          .Translation()

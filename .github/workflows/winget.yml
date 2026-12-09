@@ -4,6 +4,7 @@ on:
     types: [released]
 jobs:
   publish:
+    if: startsWith(github.event.release.tag_name, 'Audacity-')
     runs-on: windows-latest # action can only be run on windows
     steps:
       - name: Get version
