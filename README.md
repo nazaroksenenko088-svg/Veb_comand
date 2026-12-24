@@ -1,5 +1,13 @@
 # Audacity
 
+> **Veb Comand Audio Recovery status:** This Audacity-based project is maintained
+> on the [`audacity3-base`](../../tree/audacity3-base) branch. Support and
+> development are temporarily paused; there is no confirmed restart date.
+> [Details](SUPPORT_STATUS.md).
+>
+> **Статус Veb Comand Audio Recovery:** Поддержка и разработка проекта временно
+> приостановлены; дата возобновления пока не определена.
+> [Подробнее](SUPPORT_STATUS.md).
 
 [**Audacity**](https://www.audacityteam.org) is an easy-to-use, multi-track audio editor and recorder for Windows, macOS, GNU/Linux and other operating systems.
 
