@@ -1,5 +1,11 @@
 # Veb Comand Audio Recovery
 
+> **Project status:** Support and development are temporarily paused. There is
+> no confirmed restart date. [Details](SUPPORT_STATUS.md).
+>
+> **Статус проекта:** Поддержка и разработка временно приостановлены. Дата
+> возобновления пока не определена. [Подробнее](SUPPORT_STATUS.md).
+
 An open-source audio-recovery workflow built into this Audacity-based project.
 It creates a separate recovered copy and does not modify the source recording.
 Recovery runs locally in the application; the documentation website does not
